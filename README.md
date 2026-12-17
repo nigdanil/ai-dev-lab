@@ -8,7 +8,7 @@
 
 - Подготовлен протокол взаимодействия и очередь задач.
 - Первая задача DEV-001: локальная модель реализует минимальный Go-сервис.
-- Orchestrator в этой версии только читает и проверяет очередь. Запуск LLM, git-операции и развёртывание будут реализованы отдельно.
+- Локальный runner DEV-001 умеет вызвать Qwen через OpenAI-compatible localhost API, проверить ответ, протестировать Go в изолированном Docker и (с флагом --publish) создать PR. Постоянная очередь и применение облачных патчей пока не реализованы.
 
 ## Проверка стартового каркаса
 
@@ -19,6 +19,8 @@ python -m orchestrator validate
 python -m orchestrator list
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
+
+[Первый локальный запуск](docs/LOCAL_RUN.md).
 
 Архитектура: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Протокол: [docs/AGENT_PROTOCOL.md](docs/AGENT_PROTOCOL.md).

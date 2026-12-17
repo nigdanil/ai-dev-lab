@@ -10,8 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python -m orchestrator validate
       - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Build isolated Go test image
+        run: docker build -t ai-dev-lab-sandbox:go sandbox
+      - name: Verify sandbox toolchain
+        run: docker run --rm --network none --read-only ai-dev-lab-sandbox:go bash -c 'go version && python3 --version'
+      - name: Independently verify submitted Go service
+        if: hashFiles('backend/go.mod') != ''
+        run: python -m orchestrator.runner check DEV-001
