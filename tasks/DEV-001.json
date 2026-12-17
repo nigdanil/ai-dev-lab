@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "DEV-001",
+  "title": "Implement minimal Go health service",
+  "description": "Build a minimal HTTP backend using only Go standard library. Do not implement database or frontend yet.",
+  "allowed_paths": ["backend/go.mod", "backend/main.go", "backend/main_test.go"],
+  "requirements": [
+    "Use Go 1.23 or later and standard-library net/http only.",
+    "Listen on the address read from APP_ADDR; default to :8080.",
+    "GET /healthz returns HTTP 200 with Content-Type application/json and JSON object exactly {\"status\":\"ok\"}.",
+    "POST /healthz returns HTTP 405 with Allow: GET.",
+    "Unknown paths return HTTP 404.",
+    "Implement tests using net/http/httptest for GET, POST and unknown path.",
+    "No credentials or external dependencies; do not change acceptance tests or workflow."
+  ],
+  "acceptance": [
+    {"name": "Go unit tests", "command_id": "go_unit"},
+    {"name": "Independent HTTP contract", "command_id": "health_contract"}
+  ],
+  "max_attempts": 3
+}

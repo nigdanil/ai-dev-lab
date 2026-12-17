@@ -1,0 +1,70 @@
+# Первый запуск (Windows, PowerShell)
+
+## Необходимые компоненты
+- Git, GitHub CLI (gh), Python 3.11+.
+- Docker Desktop с запущенным Linux container engine.
+- Ollama для Windows (https://ollama.com/download) или локальный llama.cpp server с OpenAI-compatible API.
+- Не нужен OpenAI API key. У Qwen нет доступа к GitHub-токенам.
+
+Проверка из PowerShell:
+
+```powershell
+git --version
+gh --version
+python --version
+docker version
+ollama --version
+nvidia-smi
+```
+
+Авторизуй GitHub CLI и клонируй только приватный экспериментальный репозиторий:
+
+```powershell
+gh auth login --hostname github.com --web --git-protocol https
+gh auth setup-git
+gh repo clone nigdanil/ai-dev-lab
+cd ai-dev-lab
+git pull --ff-only
+```
+
+Настрой локальную Git identity, если её ещё нет (используй собственные имя и e-mail GitHub).
+
+## Загрузка модели
+
+```powershell
+ollama pull qwen2.5-coder:7b
+```
+
+Ollama должен работать как локальный сервер, обычно http://127.0.0.1:11434. Для 8 GB VRAM это разумная первая модель; скорость и качество измеряем. Для другого сервера укажи --base-url и --model; сервер должен быть доступен только на loopback HTTP /v1. Не открывай порт наружу.
+
+## Сборка доверенного тестового образа
+
+```powershell
+docker build -t ai-dev-lab-sandbox:go sandbox
+python -m orchestrator validate
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Первый docker build скачивает образ и Python. Сгенерированный Go-код запускается с network none, read-only filesystem, ограниченными CPU, RAM и PIDs; монтируются только три файла backend и неизменяемые проверки. Это дополнительная изоляция, не абсолютная гарантия безопасности.
+
+## Полный первый цикл
+
+```powershell
+python -m orchestrator.runner run DEV-001 --model qwen2.5-coder:7b --publish
+```
+
+С --publish скрипт создаёт task branch agent/dev-001, commit, push и открытый PR с заголовком [DEV-001]. Без флага он лишь генерирует и тестирует кандидата, сохраняя файлы в .orchestrator/runs, не меняя Git. Не запускать одновременно два экземпляра. При существующей ветке скрипт откажется перезаписывать её.
+
+Runner запрашивает у модели только JSON с тремя исходными файлами. Лишние пути, неподходящие ответы, секретоподобные значения и ошибки тестов отклоняются. Не более трёх модельных запросов. При успешной проверке PR создаётся; если тест не прошёл, ничего не пушится.
+
+## Ревью
+
+После автоматического обзора PR открой его в браузере или, зная номер, выполни:
+
+```powershell
+python -m orchestrator.runner review 2
+```
+
+Номер 2 здесь пример; подставь фактический номер. CLI отображает комментарии в формате AI_DEV_LAB_REVIEW_V1 для текущего head SHA, но ничего не применяет и не объединяет. Для просмотра только доверенного автора укажи --review-author LOGIN; без него вывод информационный, не доверенный для автоматических действий.
+
+В этом пилоте автоматические исправления по тестам поддержаны; автоматическое применение замечаний/патчей после облачного ревью и бесконечная очередь будут отдельной итерацией. Владелец решает merge вручную после зелёной CI.
