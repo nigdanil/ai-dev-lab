@@ -2,20 +2,23 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 )
 
-var router http.ServeMux
-
-func init() {
-	router.HandleFunc("/healthz", healthHandler)
+func newRouter() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", healthHandler)
+	return mux
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		if err := json.NewEncoder(w).Encode(map[string]string{"status": "ok"}); err != nil {
+			log.Printf("health response write failed: %v", err)
+		}
 		return
 	}
 	w.Header().Set("Allow", "GET")
@@ -27,5 +30,7 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	http.ListenAndServe(addr, &router)
+	if err := http.ListenAndServe(addr, newRouter()); err != nil {
+		log.Fatal(err)
+	}
 }

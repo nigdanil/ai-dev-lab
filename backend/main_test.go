@@ -10,7 +10,7 @@ import (
 func TestHealthzGet(t *testing.T) {
 	req := httptest.NewRequest("GET", "/healthz", nil)
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	newRouter().ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("expected 200, got %d", w.Code)
@@ -37,7 +37,7 @@ func TestHealthzGet(t *testing.T) {
 func TestHealthzPost(t *testing.T) {
 	req := httptest.NewRequest("POST", "/healthz", nil)
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	newRouter().ServeHTTP(w, req)
 
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Errorf("expected 405, got %d", w.Code)
@@ -51,7 +51,7 @@ func TestHealthzPost(t *testing.T) {
 func TestUnknownPath(t *testing.T) {
 	req := httptest.NewRequest("GET", "/unknown", nil)
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	newRouter().ServeHTTP(w, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected 404, got %d", w.Code)
