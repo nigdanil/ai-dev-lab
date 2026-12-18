@@ -92,3 +92,28 @@ sql("UPDATE sessions SET expires_at=now()-interval '1 second' WHERE user_id="+st
 expect(401, "/api/me", cookie=new_cookie)
 expect(200, "/api/logout", method="POST", cookie=second_cookie)
 print("PASS: registration, login, session cookies, expiry, logout, CSRF and user isolation")
+
+# COFFEE-03: a public catalog, authoritative prices, category filtering,
+# and exclusion of inactive products. Only test fixture data is changed.
+products, _ = expect(200, "/api/products")
+assert isinstance(products, list) and len(products) == 6
+assert {p["slug"] for p in products} == {"espresso","cappuccino","latte","flat-white","croissant","cheesecake"}
+assert all(set(p) == {"id","slug","name","category","description","price_cents"} for p in products)
+assert all(isinstance(p["price_cents"], int) and p["price_cents"] > 0 for p in products)
+assert len({p["id"] for p in products}) == 6
+coffee, _ = expect(200, "/api/products?category=coffee")
+dessert, _ = expect(200, "/api/products?category=dessert")
+assert len(coffee) == 4 and all(p["category"] == "coffee" for p in coffee)
+assert len(dessert) == 2 and all(p["category"] == "dessert" for p in dessert)
+expect(400, "/api/products?category=invalid")
+expect(400, "/api/products?category=coffee&category=dessert")
+expect(400, "/api/products?category=%27")
+espresso = next(p for p in products if p["slug"] == "espresso")
+assert espresso["price_cents"] == 16000
+try:
+    sql("UPDATE products SET active=false WHERE slug='espresso'")
+    remaining, _ = expect(200, "/api/products")
+    assert len(remaining) == 5 and not any(p["slug"] == "espresso" for p in remaining)
+finally:
+    sql("UPDATE products SET active=true WHERE slug='espresso'")
+print("PASS: public catalog, real DB prices, categories and inactive exclusion")
