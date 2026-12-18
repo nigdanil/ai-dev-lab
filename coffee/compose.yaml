@@ -26,7 +26,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  frontend:
+    build: ./frontend
+    depends_on:
+      - api
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8082:80"
 volumes:
   coffee-data:

@@ -182,3 +182,26 @@ expect(401, "/api/orders", cookie=first_order_cookie)
 post_order(401, order_payload, cookie=first_order_cookie)
 expect(200, "/api/logout", method="POST", cookie=second_order_cookie)
 print("PASS: authenticated transactional checkout, stored prices, limits, rejection and order isolation")
+
+# COFFEE-05: only the storefront publishes a port, and it serves its
+# compiled local assets while API operations above use the same origin.
+import re
+with urllib.request.urlopen(BASE + "/", timeout=5) as response:
+    html = response.read().decode("utf-8")
+    assert response.status == 200 and '<div id="root"></div>' in html
+    assert "Тёплый глоток" in html
+    assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+    assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', html)
+    assert any(p.endswith(".js") for p in assets)
+    assert any(p.endswith(".css") for p in assets)
+for asset in assets:
+    with urllib.request.urlopen(BASE + asset, timeout=5) as response:
+        assert response.status == 200 and len(response.read()) > 0
+config = json.loads(subprocess.check_output(
+    ["docker", "compose", "-f", "coffee/compose.yaml", "config", "--format", "json"], text=True))
+assert not config["services"]["api"].get("ports")
+assert not config["services"]["db"].get("ports")
+ports = config["services"]["frontend"]["ports"]
+assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1"
+assert str(ports[0]["published"]) == "8082" and ports[0]["target"] == 80
+print("PASS: compiled local frontend, security headers, single loopback port and same-origin API")
