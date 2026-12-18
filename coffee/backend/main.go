@@ -103,6 +103,7 @@ func main() {
 	if err != nil { log.Fatal("authentication configuration failed") }
 	router := newRouter(db)
 	auth.routes(router)
+	auth.orderRoutes(router)
 	router.HandleFunc("GET /api/products", catalogHandler(db))
 	server := &http.Server{
 		Addr: ":8080", Handler: router,

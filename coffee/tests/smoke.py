@@ -117,3 +117,68 @@ try:
 finally:
     sql("UPDATE products SET active=true WHERE slug='espresso'")
 print("PASS: public catalog, real DB prices, categories and inactive exclusion")
+
+# COFFEE-04: checkout and history through same-origin HTTP, real DB
+# transactions, snapshot prices, rejected requests and cross-user isolation.
+first_auth, headers = expect(200, "/api/login", method="POST", payload=data)
+first_order_cookie = headers["Set-Cookie"].split(";",1)[0]
+second_auth, headers = expect(200, "/api/login", method="POST",
+                              payload={"email": second_email, "password": password})
+second_order_cookie = headers["Set-Cookie"].split(";",1)[0]
+assert first_auth == first and second_auth == second
+assert expect(200, "/api/orders", cookie=first_order_cookie)[0] == []
+assert expect(200, "/api/orders", cookie=second_order_cookie)[0] == []
+expect(401, "/api/orders")
+croissant = next(p for p in products if p["slug"] == "croissant")
+order_payload = {"items": [{"product_id": espresso["id"], "quantity": 2},
+                           {"product_id": croissant["id"], "quantity": 1}]}
+
+def post_order(status, payload, **kwargs):
+    return expect(status, "/api/orders", method="POST", payload=payload, **kwargs)[0]
+
+post_order(401, order_payload)
+post_order(403, order_payload, cookie=first_order_cookie, origin="http://foreign.test")
+post_order(403, order_payload, cookie=first_order_cookie, origin=None)
+post_order(400, {"items":[]}, cookie=first_order_cookie)
+post_order(400, {"items":[{"product_id":espresso["id"],"quantity":11}]}, cookie=first_order_cookie)
+post_order(400, {"items":[{"product_id":espresso["id"],"quantity":0}]}, cookie=first_order_cookie)
+post_order(400, {"items":[{"product_id":espresso["id"],"quantity":1},
+                          {"product_id":espresso["id"],"quantity":1}]}, cookie=first_order_cookie)
+post_order(400, {"items":[{"product_id":espresso["id"],"quantity":1,"unit_price_cents":1}]}, cookie=first_order_cookie)
+post_order(400, dict(order_payload, user_id=second["id"]), cookie=first_order_cookie)
+post_order(409, {"items":[{"product_id":espresso["id"],"quantity":1},
+                          {"product_id":9223372036854775807,"quantity":1}]}, cookie=first_order_cookie)
+try:
+    sql("UPDATE products SET active=false WHERE slug='croissant'")
+    post_order(409, order_payload, cookie=first_order_cookie)
+finally:
+    sql("UPDATE products SET active=true WHERE slug='croissant'")
+assert expect(200, "/api/orders", cookie=first_order_cookie)[0] == []
+assert sql("SELECT count(*) FROM orders WHERE user_id="+str(first["id"])) == "0"
+
+created = post_order(201, order_payload, cookie=first_order_cookie)
+assert isinstance(created["id"], int) and created["created_at"]
+assert created["total_cents"] == 2*espresso["price_cents"] + croissant["price_cents"]
+assert created["items"] == [
+    {"product_id":espresso["id"], "name":espresso["name"], "unit_price_cents":espresso["price_cents"], "quantity":2},
+    {"product_id":croissant["id"], "name":croissant["name"], "unit_price_cents":croissant["price_cents"], "quantity":1},
+]
+assert sql("SELECT count(*) FROM order_items WHERE order_id="+str(created["id"])) == "2"
+assert sql("SELECT total_cents=sum(i.unit_price_cents::bigint*i.quantity) FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id="+str(created["id"])+" GROUP BY o.total_cents") == "t"
+assert expect(200, "/api/orders", cookie=first_order_cookie)[0] == [created]
+assert expect(200, "/api/orders", cookie=second_order_cookie)[0] == []
+# History retains the original item prices after the catalog price changes.
+try:
+    sql("UPDATE products SET price_cents=price_cents+100 WHERE slug='espresso'")
+    assert expect(200, "/api/orders", cookie=first_order_cookie)[0] == [created]
+    another = post_order(201, {"items":[{"product_id":espresso["id"],"quantity":1}]}, cookie=second_order_cookie)
+    assert another["total_cents"] == espresso["price_cents"] + 100
+finally:
+    sql("UPDATE products SET price_cents="+str(espresso["price_cents"])+" WHERE slug='espresso'")
+assert expect(200, "/api/orders", cookie=first_order_cookie)[0] == [created]
+assert expect(200, "/api/orders", cookie=second_order_cookie)[0] == [another]
+expect(200, "/api/logout", method="POST", cookie=first_order_cookie)
+expect(401, "/api/orders", cookie=first_order_cookie)
+post_order(401, order_payload, cookie=first_order_cookie)
+expect(200, "/api/logout", method="POST", cookie=second_order_cookie)
+print("PASS: authenticated transactional checkout, stored prices, limits, rejection and order isolation")
