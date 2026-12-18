@@ -39,3 +39,18 @@
 READY -> RUNNING -> TESTING -> PR_OPEN -> REVIEW_PENDING -> APPROVED
 Ошибки: TESTING -> REPAIR либо BLOCKED; REVIEW_PENDING -> REPAIR либо BLOCKED.
 Пилот DEV-001 реализует вызов локальной модели, строгие полные замены трёх файлов, sandbox checks, retries и опциональный push/PR; отдельная команда читает текущие review. Автоматическое применение облачных патчей, устойчивый общий state machine и бесконечная очередь остаются следующими этапами.
+
+### Режим точного патча архитектора (DEV-001)
+
+После REQUEST_CHANGES архитектор может оставить отдельный top-level комментарий с первой строкой
+`AI_DEV_LAB_PATCH_V1` и одним fenced JSON блоком:
+
+```json
+{"protocol_version":1,"task_id":"DEV-001","head_sha":"<exact current head>","patch":"<Git unified diff>"}
+```
+
+Это не новый verdict и не заменяет ревью. Владелец передаёт точный ID комментария и доверенный GitHub login локальному исполнителю `python -m orchestrator.patch PR --comment-id ID --review-author LOGIN [--publish]`.
+Qwen не переписывает и не интерпретирует патч. Runner проверяет PR, источник комментария, текущий SHA, allowlist, обычные текстовые изменения и `git apply --check --index`, затем выполняет прежние независимые проверки в Docker. Изменения проходят через отдельный detached worktree.
+Без `--publish` рабочая ветка GitHub не меняется. При явном `--publish`, успешных тестах и актуальном head выполняется только обычный fast-forward push в существующую ветку PR. Никакого merge.
+Смена head делает старый патч недействительным. При ошибке сохраняются локальные журналы и worktree; автоматическое повторное применение не выполняется.
+Webhook-ревью пока отдельно от выдачи патча; архитектор создаёт патч явно. Новый head получает новое ревью.
