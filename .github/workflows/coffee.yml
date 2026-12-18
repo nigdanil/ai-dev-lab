@@ -1,0 +1,20 @@
+name: Coffee integration
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose -f coffee/compose.yaml up -d --build
+      - run: python3 coffee/tests/smoke.py
+      - if: failure()
+        run: docker compose -f coffee/compose.yaml logs --no-color
+      - if: always()
+        run: docker compose -f coffee/compose.yaml down -v
