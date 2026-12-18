@@ -22,6 +22,7 @@ services:
       PGUSER: coffee
       PGPASSWORD: ${COFFEE_DB_PASSWORD:-coffee-local-demo-only}
       PGSSLMODE: disable
+      COFFEE_PUBLIC_ORIGIN: "${COFFEE_PUBLIC_ORIGIN:-http://127.0.0.1:8082}"
     depends_on:
       db:
         condition: service_healthy

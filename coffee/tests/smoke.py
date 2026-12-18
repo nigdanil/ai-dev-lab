@@ -26,3 +26,69 @@ def sql(query):
 assert sql("SELECT count(*) FROM products") == "6"
 assert sql("SELECT count(*) FROM schema_migrations WHERE name='001_catalog.sql'") == "1"
 print("PASS: DB connection, migration, seed and HTTP health")
+
+# COFFEE-02: exercise HTTP auth against the real service and PostgreSQL.
+import urllib.error
+import uuid
+
+def request(path, method="GET", payload=None, cookie=None, origin=BASE):
+    headers = {}
+    if method == "POST" and origin is not None:
+        headers["Origin"] = origin
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    if cookie:
+        headers["Cookie"] = cookie
+    req = urllib.request.Request(BASE + path, method=method, headers=headers,
+                                 data=json.dumps(payload).encode() if payload is not None else None)
+    try:
+        response = urllib.request.urlopen(req, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        return response.status, json.load(response), response.headers
+
+def expect(status, path, **kwargs):
+    actual, body, headers = request(path, **kwargs)
+    assert actual == status, (path, actual, status)
+    return body, headers
+
+email = "smoke-" + uuid.uuid4().hex + "@example.test"
+password = "demo-test-password-only"
+data = {"email": email.upper(), "password": password}
+expect(401, "/api/me")
+expect(403, "/api/register", method="POST", payload=data, origin="http://foreign.test")
+expect(403, "/api/register", method="POST", payload=data, origin=None)
+expect(400, "/api/register", method="POST", payload={"email": email, "password":"short"})
+first, headers = expect(201, "/api/register", method="POST", payload=data)
+assert first["email"] == email and isinstance(first["id"], int)
+assert set(first) == {"id", "email"}
+set_cookie = headers["Set-Cookie"]
+assert "HttpOnly" in set_cookie and "SameSite=Lax" in set_cookie and "Max-Age=43200" in set_cookie
+cookie = set_cookie.split(";",1)[0]
+assert cookie.startswith("coffee_session=")
+assert expect(200, "/api/me", cookie=cookie)[0] == first
+expect(409, "/api/register", method="POST", payload=data)
+expect(401, "/api/login", method="POST", payload={"email": email, "password":"incorrect-password"})
+expect(403, "/api/logout", method="POST", cookie=cookie, origin="http://foreign.test")
+assert expect(200, "/api/me", cookie=cookie)[0] == first
+expect(200, "/api/logout", method="POST", cookie=cookie)
+expect(401, "/api/me", cookie=cookie)
+logged_in, headers = expect(200, "/api/login", method="POST", payload=data)
+assert logged_in == first
+new_cookie = headers["Set-Cookie"].split(";",1)[0]
+assert new_cookie != cookie
+second_email = "smoke-" + uuid.uuid4().hex + "@example.test"
+second, headers = expect(201, "/api/register", method="POST",
+                         payload={"email":second_email,"password":password})
+second_cookie = headers["Set-Cookie"].split(";",1)[0]
+assert second["id"] != first["id"]
+assert expect(200, "/api/me", cookie=second_cookie)[0] == second
+assert expect(200, "/api/me", cookie=new_cookie)[0] == first
+# Test only the randomly created demo accounts; no actual secrets or token values printed.
+assert sql("SELECT count(*) FROM users WHERE email='"+email+"' AND password_hash <> '"+password+"'") == "1"
+assert sql("SELECT count(*) FROM sessions WHERE user_id="+str(first["id"])+" AND octet_length(token_hash)=32") == "1"
+sql("UPDATE sessions SET expires_at=now()-interval '1 second' WHERE user_id="+str(first["id"]))
+expect(401, "/api/me", cookie=new_cookie)
+expect(200, "/api/logout", method="POST", cookie=second_cookie)
+print("PASS: registration, login, session cookies, expiry, logout, CSRF and user isolation")

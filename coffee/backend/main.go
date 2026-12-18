@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -63,7 +64,7 @@ type pinger interface {
 	PingContext(context.Context) error
 }
 
-func newRouter(db pinger) http.Handler {
+func newRouter(db pinger) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -96,8 +97,14 @@ func main() {
 	if err != nil {
 		log.Fatal("database initialization failed")
 	}
+	origin := os.Getenv("COFFEE_PUBLIC_ORIGIN")
+	if origin == "" { origin = "http://127.0.0.1:8082" }
+	auth, err := newAuth(db, origin)
+	if err != nil { log.Fatal("authentication configuration failed") }
+	router := newRouter(db)
+	auth.routes(router)
 	server := &http.Server{
-		Addr: ":8080", Handler: newRouter(db),
+		Addr: ":8080", Handler: router,
 		ReadHeaderTimeout: 5*time.Second, ReadTimeout: 10*time.Second,
 		WriteTimeout: 15*time.Second, IdleTimeout: 60*time.Second,
 	}
