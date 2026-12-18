@@ -68,12 +68,20 @@ class RunnerTests(unittest.TestCase):
             worker.start()
             with tempfile.TemporaryDirectory() as tmp:
                 diagnostic = Path(tmp) / "response.json"
-                content = request_model(f"http://127.0.0.1:{server.server_port}/v1", "mock-model", [{"role":"user","content":"task"}], 5, allowed_paths=PATHS, diagnostic_path=diagnostic)
+                content = request_model(f"http://127.0.0.1:{server.server_port}/v1", "mock-model", [{"role":"user","content":"task"}], 5, allowed_paths=PATHS, diagnostic_path=diagnostic, sampling_profile="qwen-thinking")
                 self.assertEqual(json.loads(diagnostic.read_bytes())["choices"][0]["message"]["content"], expected)
             worker.join(timeout=5)
             self.assertEqual(content, expected)
             self.assertEqual(server.received_path, "/v1/chat/completions")
             self.assertEqual(server.payload["model"], "mock-model")
+            self.assertEqual(server.payload["temperature"], 0.6)
+            self.assertEqual(server.payload["top_p"], 0.95)
+            self.assertEqual(server.payload["top_k"], 20)
+            self.assertEqual(server.payload["min_p"], 0.0)
+            self.assertEqual(server.payload["presence_penalty"], 0.0)
+            self.assertEqual(server.payload["repeat_penalty"], 1.0)
+            self.assertEqual(server.payload["chat_template_kwargs"], {"enable_thinking": True})
+            self.assertEqual(server.payload["max_tokens"], 4096)
             schema = server.payload["response_format"]["json_schema"]["schema"]
             self.assertEqual(schema, files_response_format(PATHS)["json_schema"]["schema"])
             self.assertEqual(schema["required"], ["files"])
@@ -94,6 +102,9 @@ class RunnerTests(unittest.TestCase):
                 request_model("http://127.0.0.1:8081/v1", "mock", [], 5, allowed_paths=PATHS, diagnostic_path=path)
             self.assertEqual(path.read_bytes(), raw)
             conn.return_value.close.assert_called_once()
+            sent = json.loads(conn.return_value.request.call_args.kwargs["body"])
+            self.assertEqual(sent["temperature"], 0.1)
+            self.assertNotIn("chat_template_kwargs", sent)
 
     def test_pilot_retries_and_publishes_only_after_success(self):
         from types import SimpleNamespace
