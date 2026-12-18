@@ -94,7 +94,7 @@ def sync(p, field, status_field):
             item = gh("project", "item-add", number, "--owner", OWNER, "--url", expected, "--format", "json")
         if item.get("status") != native:
             set_field(p, item, status_field, native)
-        if item.get("lab stage") != stage:
+        if item.get("lab stage", item.get(FIELD, item.get("labStage"))) != stage:
             set_field(p, item, field, stage)
         print(f"#{n}: {stage}", flush=True)
 
