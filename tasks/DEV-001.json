@@ -3,7 +3,11 @@
   "task_id": "DEV-001",
   "title": "Implement minimal Go health service",
   "description": "Build a minimal HTTP backend using only Go standard library. Do not implement database or frontend yet.",
-  "allowed_paths": ["backend/go.mod", "backend/main.go", "backend/main_test.go"],
+  "allowed_paths": [
+    "backend/go.mod",
+    "backend/main.go",
+    "backend/main_test.go"
+  ],
   "requirements": [
     "Use Go 1.23 or later and standard-library net/http only.",
     "Listen on the address read from APP_ADDR; default to :8080.",
@@ -11,11 +15,20 @@
     "POST /healthz returns HTTP 405 with Allow: GET.",
     "Unknown paths return HTTP 404.",
     "Implement tests using net/http/httptest for GET, POST and unknown path.",
+    "Use a shared router factory (an http.ServeMux or http.Handler): main serves the returned router and every httptest request goes through that same router. Register /healthz exactly once; let the router return 404 for unregistered paths. Do not call the health handler directly in unknown-path tests.",
+    "For the GET test, decode the response with encoding/json and assert it contains exactly one key status with value ok. Do not compare raw JSON strings byte-for-byte; json.Encoder.Encode appends a newline and that is valid JSON.",
+    "For POST /healthz, set the Allow header to GET before writing status 405. Keep the independent GET, POST and unknown-path tests meaningful and fix the implementation if they fail; do not skip or weaken tests.",
     "No credentials or external dependencies; do not change acceptance tests or workflow."
   ],
   "acceptance": [
-    {"name": "Go unit tests", "command_id": "go_unit"},
-    {"name": "Independent HTTP contract", "command_id": "health_contract"}
+    {
+      "name": "Go unit tests",
+      "command_id": "go_unit"
+    },
+    {
+      "name": "Independent HTTP contract",
+      "command_id": "health_contract"
+    }
   ],
   "max_attempts": 3
 }
