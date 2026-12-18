@@ -205,3 +205,14 @@ ports = config["services"]["frontend"]["ports"]
 assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1"
 assert str(ports[0]["published"]) == "8082" and ports[0]["target"] == 80
 print("PASS: compiled local frontend, security headers, single loopback port and same-origin API")
+
+# COFFEE-06: readiness order and named storage are part of the one-command contract.
+assert config["services"]["api"]["depends_on"]["db"]["condition"] == "service_healthy"
+assert config["services"]["frontend"]["depends_on"]["api"]["condition"] == "service_healthy"
+assert config["services"]["api"]["healthcheck"]["test"][-1] == "http://127.0.0.1:8080/api/healthz"
+assert config["services"]["frontend"]["healthcheck"]["test"][-1] == "http://127.0.0.1/api/healthz"
+assert any(v.get("type") == "volume" and v.get("source") == "coffee-data"
+           and v.get("target") == "/var/lib/postgresql/data"
+           for v in config["services"]["db"]["volumes"])
+assert "coffee-data" in config["volumes"]
+print("PASS: Compose startup readiness and durable PostgreSQL volume")

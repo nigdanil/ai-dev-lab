@@ -11,6 +11,8 @@ jobs:
     # Playwright 1.57 does not install Chromium on Ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 18
+    env:
+      COMPOSE_PROJECT_NAME: coffee-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v6
       - run: docker compose -f coffee/compose.yaml up -d --build
@@ -25,6 +27,8 @@ jobs:
           # Isolate browser scenarios from the smoke test's in-memory auth rate limit.
           docker compose -f coffee/compose.yaml restart api
           /tmp/coffee-browser/bin/python coffee/tests/browser.py
+      - name: Verify persistence and authorization after container recreation
+        run: python3 coffee/tests/persistence.py --recreate-test-stack
       - if: failure()
         run: docker compose -f coffee/compose.yaml logs --no-color
       - if: always()
