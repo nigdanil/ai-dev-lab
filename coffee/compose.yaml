@@ -1,0 +1,31 @@
+name: coffee-lab
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: coffee
+      POSTGRES_USER: coffee
+      POSTGRES_PASSWORD: ${COFFEE_DB_PASSWORD:-coffee-local-demo-only}
+    volumes:
+      - coffee-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffee -d coffee"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./backend
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: coffee
+      PGUSER: coffee
+      PGPASSWORD: ${COFFEE_DB_PASSWORD:-coffee-local-demo-only}
+      PGSSLMODE: disable
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8080"
+volumes:
+  coffee-data:
