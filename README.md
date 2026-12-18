@@ -1,31 +1,41 @@
 # AI Dev Lab
 
-Экспериментальная лаборатория совместной разработки: облачный архитектор (ChatGPT), локальный исполнитель (Qwen), приватный GitHub и проверяемые задачи.
+Приватная лаборатория автономной разработки: ChatGPT как архитектор и ревьюер, локальный Qwen как необязательный исполнитель, GitHub Issues/Projects, CI и подтверждение владельцем перед merge.
 
-Целевое приложение — простой менеджер задач: React + TypeScript / Vite, Go REST API, PostgreSQL, Docker Compose. Модели взаимозаменяемы.
+## Готовые эксперименты
 
-## Текущее состояние
+- **DEV-001** — минимальный Go HTTP-сервис с независимым контрактом `GET /healthz`, локальная генерация через Qwen и проверяемый патч архитектора. PR [#5](https://github.com/nigdanil/ai-dev-lab/pull/5) и [#6](https://github.com/nigdanil/ai-dev-lab/pull/6) объединены.
+- **«Тёплый глоток»** — законченный учебный MVP кофейни: Go/pgx, PostgreSQL, React/TypeScript/Vite, Nginx и Docker Compose. Шесть этапов [#7–#12](https://github.com/nigdanil/ai-dev-lab/issues?q=COFFEE) приняты; PR [#14](https://github.com/nigdanil/ai-dev-lab/pull/14) объединён после зелёной CI и локальной проверки владельцем 18.12.2026.
+- **LAB-02** — [GitHub Projects](https://github.com/users/nigdanil/projects/15), синхронизация семи задач через локальный `gh` CLI, PR [#15](https://github.com/nigdanil/ai-dev-lab/pull/15).
 
-- Подготовлен протокол взаимодействия и очередь задач.
-- Первая задача DEV-001: локальная модель реализует минимальный Go-сервис.
-- Локальный runner DEV-001 умеет вызвать Qwen через OpenAI-compatible localhost API, проверить ответ, протестировать Go в изолированном Docker и (с флагом --publish) создать PR. Постоянная очередь и применение облачных патчей пока не реализованы.
+## Запустить кофейню
 
-## Проверка стартового каркаса
+Из корня актуального `main`, с запущенным Docker Desktop / Docker Engine:
 
-С Python 3.11+ из корня:
+```bash
+docker compose -f coffee/compose.yaml up -d --build
+```
 
-```sh
+Откройте http://127.0.0.1:8082. PostgreSQL и API не публикуются наружу; данные сохраняются в именованном томе. Это локальное учебное приложение без онлайн-платежей и production-аудита.
+
+[Полная инструкция, API и ограничения](coffee/README.md).
+
+## Проверки и работа лаборатории
+
+Python 3.11+:
+
+```bash
 python -m orchestrator validate
 python -m orchestrator list
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-[Первый локальный запуск](docs/LOCAL_RUN.md).
+CI: Bootstrap checks и Coffee integration (сборка, Go/TS, HTTP/SQL, Chromium, сохранность данных и сессий при пересоздании). [GitHub Actions](https://github.com/nigdanil/ai-dev-lab/actions).
 
-Архитектура: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Протокол: [docs/AGENT_PROTOCOL.md](docs/AGENT_PROTOCOL.md).
-План: [docs/ROADMAP.md](docs/ROADMAP.md).
-Первая задача: [tasks/DEV-001.json](tasks/DEV-001.json).
+- [Локальный runner и патчи](docs/LOCAL_RUN.md)
+- [Архитектура](docs/ARCHITECTURE.md)
+- [Протокол и правила работы](docs/AGENT_PROTOCOL.md)
+- [План и результаты](docs/ROADMAP.md)
+- [Синхронизация Projects](docs/COFFEE_PROJECTS.md)
 
-Ни одного рабочего секрета в репозиторий. Перед выполнением задач создать отдельную ветку; main защищается ручной проверкой и политикой GitHub.
-
+Никаких рабочих секретов в Git. Изменения проходят через ветки и проверяемые PR; merge — только по разрешению владельца.

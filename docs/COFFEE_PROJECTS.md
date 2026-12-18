@@ -8,7 +8,13 @@ gh auth refresh -s project
 
 Авторизацию подтверждает владелец, токен не передаётся ChatGPT.
 
-Для настройки из текущей ветки проекта:
+Доска уже создана: [AI Dev Lab — Coffee Shop, Project #15](https://github.com/users/nigdanil/projects/15). Для разовой синхронизации из актуального `main`:
+
+```bash
+python scripts/coffee_projects.py
+```
+
+Для непрерывной синхронизации:
 
 ```bash
 python scripts/coffee_projects.py --watch
@@ -20,5 +26,5 @@ python scripts/coffee_projects.py --watch
 Без --watch — разовая синхронизация. Ctrl+C останавливает наблюдение, не удаляет доску.
 План и результаты видны в самих Issues/PR даже без запущенного скрипта.
 Смена статуса хранится в теле фиксированной issue в маркере `<!-- coffee-status: In review -->`.
-Для Done требуется проверка текущего head и CI; статус этапа не означает merge.
+Done на интеграционной ветке означает проверенный head и CI, а не merge. Закрытые issues также синхронизируются как Done. После merge и закрытия задач разовая синхронизация обновляет оба поля доски.
 Скрипт не выполняет код из GitHub, не читает токены и не объединяет PR.
