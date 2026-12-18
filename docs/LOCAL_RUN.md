@@ -68,6 +68,15 @@ python -m orchestrator.runner run DEV-001 \
   --model qwen3.5-9b --publish
 ```
 
+Для отдельного эксперимента в thinking-режиме перезапусти llama.cpp с
+`--reasoning on --reasoning-format deepseek --reasoning-budget 1536 --ctx-size 8192`
+и добавь `--sampling-profile qwen-thinking` к команде runner.
+Этот профиль применяет рекомендуемые Qwen3.5 параметры для точного кодинга:
+temperature 0.6, top_p 0.95, top_k 20, min_p 0, presence_penalty 0, repeat_penalty 1.
+Лимит полного ответа остаётся 4096 токенов. Проверяем фактические ответы и логи;
+поддержка режима reasoning + schema зависит от версии llama.cpp.
+Без профиля сохранено прежнее поведение.
+
 Сервер должен быть доступен только на loopback. Не использовать секреты в промптах.
 
 ## Ревью
