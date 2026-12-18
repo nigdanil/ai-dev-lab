@@ -20,6 +20,20 @@ MAX_FILE_BYTES = 100_000
 MAX_RESPONSE_BYTES = 1_000_000
 MARKER = "AI_DEV_LAB_REVIEW_V1"
 
+# Opt-in llama.cpp profile based on the Qwen3.5 model card's precise coding settings.
+SAMPLING_PROFILES = {
+    "default": {"temperature": 0.1},
+    "qwen-thinking": {
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repeat_penalty": 1.0,
+        "chat_template_kwargs": {"enable_thinking": True},
+    },
+}
+
 
 def run_cmd(args, cwd, timeout=120, check=True):
     result = subprocess.run(
@@ -60,11 +74,13 @@ def files_response_format(allowed_paths):
     }
 
 
-def request_model(base_url, model, messages, timeout, allowed_paths=None, diagnostic_path=None):
+def request_model(base_url, model, messages, timeout, allowed_paths=None, diagnostic_path=None,
+                  sampling_profile="default"):
     host, port, path = loopback_endpoint(base_url)
     body = {
         "model": model, "messages": messages, "stream": False,
-        "temperature": 0.1, "max_tokens": 4096,
+        "max_tokens": 4096,
+        **SAMPLING_PROFILES[sampling_profile],
     }
     if allowed_paths is not None:
         body["response_format"] = files_response_format(allowed_paths)
@@ -297,6 +313,7 @@ def run_task(args, root):
                 args.base_url, args.model, messages, args.timeout,
                 allowed_paths=None if getattr(args, "prompt_only", False) else task["allowed_paths"],
                 diagnostic_path=run_dir / f"model-response-{attempt}.json",
+                sampling_profile=getattr(args, "sampling_profile", "default"),
             )
             files = parse_files(content, task["allowed_paths"])
         except (ValueError, RuntimeError, OSError, http.client.HTTPException) as exc:
@@ -382,6 +399,8 @@ def main():
     run.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     run.add_argument("--model", default="qwen2.5-coder:7b")
     run.add_argument("--timeout", type=int, default=600)
+    run.add_argument("--sampling-profile", choices=SAMPLING_PROFILES, default="default",
+                     help="opt-in qwen-thinking profile for a llama.cpp server with thinking enabled")
     run.add_argument("--prompt-only", action="store_true", help="disable JSON schema only for servers that do not support response_format")
     run.add_argument("--publish", action="store_true", help="explicitly authorize branch push and PR")
     check = sub.add_parser("check")
