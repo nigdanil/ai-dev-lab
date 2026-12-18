@@ -6,7 +6,7 @@
 ## Запуск в Git Bash (Windows) или Bash
 
 Требуется запущенный Docker Desktop (для Windows) или Docker Engine с Compose v2.
-В корне репозитория, на ветке `feat/coffee-mvp`, выполните одну команду:
+В корне репозитория, на актуальной ветке `main`, выполните одну команду:
 
 ```bash
 docker compose -f coffee/compose.yaml up -d --build
@@ -85,4 +85,4 @@ GitHub Actions `Coffee integration` поднимает изолированны�
 - Корзина в памяти вкладки, иллюстрации сделаны средствами CSS, внешние сетевые ресурсы и трекинг отсутствуют.
 - Транзитивные зависимости и теги базовых образов не зафиксированы по хешам; это не production-релиз.
 
-Результаты CI и итоговое принятие проверяются для конкретного SHA в PR #14; прохождение проверок не означает автоматическое слияние в main.
+Результаты итогового CI: проверенный head `a912757fe0a2b092aeca0a63a33ccbdb2f62a323`, Bootstrap checks [50232961851](https://github.com/nigdanil/ai-dev-lab/actions/runs/50232961851), Coffee integration [50232961888](https://github.com/nigdanil/ai-dev-lab/actions/runs/50232961888). Владелец подтвердил локальный запуск и работоспособность 18.12.2026; PR #14 объединён с main. Прохождение CI само по себе не означает разрешение на merge.
